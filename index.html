@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Termux Personal VPS</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --border: #1f2937;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --term-bg: #05080f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    .hidden { display: none !important; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .badge.online { background: rgba(16, 185, 129, 0.15); color: var(--accent); border: 1px solid var(--accent); }
+    .badge.offline { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid var(--danger); }
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 1rem; font-weight: 700; margin-top: 4px; word-break: break-all; }
+    .bar-wrap { height: 6px; background: #1f2937; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid #374151;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-family: inherit;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #052e16; border-color: var(--accent); font-weight: 700; }
+    button.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border-color: var(--danger); }
+
+    .terminal {
+      background: var(--term-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      height: 400px;
+      overflow-y: auto;
+      font-family: "Fira Code", Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+    .cmd-entry { margin-bottom: 14px; border-bottom: 1px solid #111827; padding-bottom: 10px; }
+    .cmd-line { color: var(--accent); font-weight: 700; }
+    .cmd-meta { font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+    .cmd-out { white-space: pre-wrap; word-break: break-word; color: #d1d5db; margin-top: 4px; }
+    .cmd-err { color: #fca5a5; }
+    .cmd-pending { color: var(--warn); font-style: italic; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    input {
+      width: 100%;
+      background: #05080f;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-family: monospace;
+      font-size: 0.9rem;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    .login-box { max-width: 380px; margin: 60px auto; }
+    .login-box input { margin-bottom: 10px; }
+    .error-msg { color: var(--danger); font-size: 0.82rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginView" class="card login-box">
+      <h1 style="margin-bottom: 14px;">🔐 Termux VPS Login</h1>
+      <p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 14px;">
+        Masuk dengan akun Admin Firebase untuk mengendalikan Termux.
+      </p>
+      <form id="loginForm">
+        <input type="email" id="emailInput" placeholder="Email Admin" autocomplete="username" required />
+        <input type="password" id="passInput" placeholder="Password" autocomplete="current-password" required />
+        <button type="submit" id="loginBtn" class="primary" style="width: 100%;">Masuk Panel VPS</button>
+      </form>
+      <div id="loginError" class="error-msg"></div>
+    </div>
+
+    <div id="dashboardView" class="hidden">
+      <div class="card header-bar">
+        <h1>
+          <span>⚡ TERMUX CLOUD VPS</span>
+          <span id="statusBadge" class="badge offline">OFFLINE</span>
+        </h1>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <span id="hostInfo" style="font-size: 0.78rem; color: var(--muted);">-</span>
+          <button id="logoutBtn" class="danger">Logout</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Penggunaan RAM</div>
+          <div id="ramVal" class="stat-val">-</div>
+          <div class="bar-wrap"><div id="ramBar" class="bar-fill"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">CPU & Sistem</div>
+          <div id="cpuVal" class="stat-val">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Uptime Perangkat</div>
+          <div id="uptimeVal" class="stat-val">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Direktori Aktif (CWD)</div>
+          <div id="cwdVal" class="stat-val" style="font-size: 0.82rem;">-</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="quick-actions">
+          <button data-cmd="ls -la">📂 ls -la</button>
+          <button data-cmd="df -h">💾 Storage</button>
+          <button data-cmd="ps aux | grep node">⚙️ Proses Node</button>
+          <button data-cmd="pm2 list">🚀 PM2 List</button>
+          <button data-cmd="git status">🐙 Git Status</button>
+          <button id="clearLogBtn" class="danger">🗑️ Bersihkan Log</button>
+        </div>
+
+        <div id="terminal" class="terminal">
+          <div style="color: var(--muted);">Menunggu perintah... Ketik perintah Termux di bawah.</div>
+        </div>
+
+        <form id="cmdForm" class="input-row">
+          <input type="text" id="cmdInput" placeholder="Ketik perintah (contoh: ls -la, cd project, pm2 list)..." autocomplete="off" />
+          <button type="submit" class="primary">Kirim</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getDatabase, ref, push, remove, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyArzAyK-vAS0gKoMgq8T_VMIRXMyH0nD1Q",
+      authDomain: "test-cd4b2.firebaseapp.com",
+      databaseURL: "https://test-cd4b2-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "test-cd4b2",
+      storageBucket: "test-cd4b2.firebasestorage.app",
+      messagingSenderId: "1032228067676",
+      appId: "1:1032228067676:web:3e8f2e73548069f159c999",
+      measurementId: "G-25H38YLZ8F"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const loginView = document.getElementById("loginView");
+    const dashboardView = document.getElementById("dashboardView");
+    const loginError = document.getElementById("loginError");
+    const terminalEl = document.getElementById("terminal");
+    const cmdInput = document.getElementById("cmdInput");
+
+    const cmdHistory = [];
+    let historyIdx = -1;
+    let listenersAttached = false;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatUptime(sec) {
+      if (!sec) return "-";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return `${h} jam ${m} mnt`;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      const email = document.getElementById("emailInput").value.trim();
+      const pass = document.getElementById("passInput").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        loginError.textContent = "Login gagal: " + err.message;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    function sendCommand(cmdText) {
+      const clean = cmdText.trim();
+      if (!clean) return;
+      cmdHistory.push(clean);
+      historyIdx = cmdHistory.length;
+      push(ref(db, "vps/commands"), {
+        cmd: clean,
+        status: "pending",
+        createdAt: Date.now()
+      });
+    }
+
+    document.getElementById("cmdForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendCommand(cmdInput.value);
+      cmdInput.value = "";
+    });
+
+    cmdInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" && historyIdx > 0) {
+        historyIdx--;
+        cmdInput.value = cmdHistory[historyIdx];
+      } else if (e.key === "ArrowDown") {
+        historyIdx++;
+        cmdInput.value = cmdHistory[historyIdx] || "";
+      }
+    });
+
+    document.querySelectorAll("[data-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => sendCommand(btn.dataset.cmd));
+    });
+
+    document.getElementById("clearLogBtn").addEventListener("click", () => {
+      if (confirm("Hapus seluruh riwayat terminal di Firebase?")) {
+        remove(ref(db, "vps/commands"));
+      }
+    });
+
+    function attachRealtimeListeners() {
+      if (listenersAttached) return;
+      listenersAttached = true;
+
+      onValue(ref(db, "vps/status"), (snap) => {
+        const s = snap.val();
+        const badge = document.getElementById("statusBadge");
+        if (!s || !s.online) {
+          badge.textContent = "OFFLINE";
+          badge.className = "badge offline";
+          return;
+        }
+        badge.textContent = "ONLINE";
+        badge.className = "badge online";
+        document.getElementById("hostInfo").textContent = s.hostname || "termux";
+        document.getElementById("ramVal").textContent = `${s.ramUsedMB} / ${s.ramTotalMB} MB (${s.ramPercent}%)`;
+        document.getElementById("ramBar").style.width = `${s.ramPercent}%`;
+        document.getElementById("cpuVal").textContent = `${s.cpuCores} Core • ${s.platform}`;
+        document.getElementById("uptimeVal").textContent = formatUptime(s.uptimeSec);
+        document.getElementById("cwdVal").textContent = s.cwd || "~";
+      });
+
+      const recentCmds = query(ref(db, "vps/commands"), limitToLast(40));
+      onValue(recentCmds, (snap) => {
+        const data = snap.val();
+        if (!data) {
+          terminalEl.innerHTML = `<div style="color: var(--muted);">Terminal bersih. Siap menerima perintah.</div>`;
+          return;
+        }
+        const entries = Object.values(data).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        terminalEl.innerHTML = entries.map((item) => {
+          const time = item.createdAt ? new Date(item.createdAt).toLocaleTimeString("id-ID") : "";
+          let outHtml = `<div class="cmd-pending">⏳ Menjalankan di Termux...</div>`;
+          if (item.status === "done") {
+            outHtml = `<div class="cmd-out">${escapeHtml(item.output)}</div>`;
+          } else if (item.status === "error") {
+            outHtml = `<div class="cmd-out cmd-err">${escapeHtml(item.output)}</div>`;
+          }
+          return `
+            <div class="cmd-entry">
+              <div class="cmd-meta">${time} • ${escapeHtml(item.cwd || "~")}</div>
+              <div class="cmd-line">$ ${escapeHtml(item.cmd)}</div>
+              ${outHtml}
+            </div>
+          `;
+        }).join("");
+        terminalEl.scrollTop = terminalEl.scrollHeight;
+      });
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        loginView.classList.add("hidden");
+        dashboardView.classList.remove("hidden");
+        attachRealtimeListeners();
+      } else {
+        loginView.classList.remove("hidden");
+        dashboardView.classList.add("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
