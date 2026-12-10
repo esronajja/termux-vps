@@ -1,0 +1,14 @@
+{
+  "name": "termux-vps-firebase",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Personal Termux VPS Control Bridge via Firebase & GitHub Pages",
+  "main": "agent.js",
+  "scripts": {
+    "start": "node agent.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "firebase": "^11.0.2"
+  }
+}
